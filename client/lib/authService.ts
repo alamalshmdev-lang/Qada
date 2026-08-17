@@ -77,74 +77,36 @@ export async function registerChef(data: {
   }
 }
 
-export async function loginChef(cin: string, password: string) {
+export async function loginChef(cin: string, password: string, firstName = '', lastName = '') {
   try {
-    const trimmedCin = cin.trim();
-    const passwordHash = hashPassword(password);
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cin, password, firstName, lastName }),
+    });
+    const result = await response.json();
 
-    console.log('[DEBUG] loginChef: Tentative de connexion');
-    console.log('[DEBUG] CIN saisi:', `"${cin}"`, '| CIN trimé:', `"${trimmedCin}"`);
-
-    const { data: chef, error } = await supabase
-      .from('user_chefs')
-      .select('*')
-      .eq('cin', trimmedCin)
-      .maybeSingle();
-
-    console.log('[DEBUG] Réponse Supabase - error:', error);
-    console.log('[DEBUG] Réponse Supabase - chef données:', chef ? {
-      id: chef.id,
-      cin: chef.cin,
-      first_name: chef.first_name,
-      last_name: chef.last_name,
-      password_hash: chef.password_hash ? '[HASH EXISTS]' : '[NO HASH]'
-    } : 'null');
-
-    if (error) {
-      console.error('[ERROR] Erreur Supabase:', error);
+    if (!response.ok) {
       return {
-        error: 'CIN ou mot de passe incorrect',
+        error: result.error || 'CIN ou mot de passe incorrect',
         data: null,
       };
     }
 
-    if (!chef) {
-      console.log('[DEBUG] Chef non trouvé avec le CIN:', trimmedCin);
-      return {
-        error: 'CIN ou mot de passe incorrect',
-        data: null,
-      };
-    }
-
-    console.log('[DEBUG] Chef trouvé:', chef.first_name, chef.last_name);
-    console.log('[DEBUG] Hash saisi:', passwordHash.substring(0, 10) + '...');
-    console.log('[DEBUG] Hash BD:', chef.password_hash.substring(0, 10) + '...');
-    console.log('[DEBUG] Les hashes correspondent?', chef.password_hash === passwordHash);
-
-    if (chef.password_hash !== passwordHash) {
-      console.log('[ERROR] Mot de passe incorrect');
-      return {
-        error: 'CIN ou mot de passe incorrect',
-        data: null,
-      };
-    }
-
-    console.log('[DEBUG] Authentification réussie! Création de la session...');
-
-    // Store session
     const sessionData = {
-      id: chef.id,
-      cin: chef.cin,
-      firstName: chef.first_name,
-      lastName: chef.last_name,
+      id: result.data.id,
+      cin: result.data.cin,
+      firstName: result.data.first_name,
+      lastName: result.data.last_name,
+      role: result.data.role,
     };
 
     localStorage.setItem('chef_session', JSON.stringify(sessionData));
-    console.log('[DEBUG] Session stockée');
+    localStorage.setItem('chef_token', result.token);
 
     return {
       error: null,
-      data: chef,
+      data: result.data,
     };
   } catch (err) {
     console.error('[ERROR] Exception dans loginChef:', err);
@@ -157,6 +119,7 @@ export async function loginChef(cin: string, password: string) {
 
 export function logoutChef() {
   localStorage.removeItem('chef_session');
+  localStorage.removeItem('chef_token');
   localStorage.removeItem('user');
 }
 

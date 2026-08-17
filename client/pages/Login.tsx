@@ -48,7 +48,7 @@ export default function Login() {
       const trimmedFirstName = firstName.trim();
       const trimmedLastName = lastName.trim();
       const trimmedCin = cin.trim();
-      const trimmedPassword = password.trim();
+      const trimmedPassword = password;
 
       console.log('[DEBUG LOGIN] Données après normalisation:');
       console.log('  firstName:', `"${trimmedFirstName}"`);
@@ -81,7 +81,9 @@ export default function Login() {
 
       const { data, error: authError } = await loginChef(
         trimmedCin,
-        trimmedPassword
+        trimmedPassword,
+        trimmedFirstName,
+        trimmedLastName
       );
 
       console.log('[DEBUG LOGIN] Réponse du service:');

@@ -1,4 +1,4 @@
-import { X, LogOut, Home, User, Users, FileText, Calendar, Lightbulb } from 'lucide-react';
+import { X, LogOut, Home, User, Users, FileText, Calendar, Lightbulb, QrCode } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { logoutChef } from '../lib/authService';
 
@@ -20,6 +20,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
     { icon: FileText, label: 'Rapports', href: '/reports' },
     { icon: FileText, label: 'Rapports Quotidiens', href: '/daily-reports' },
     { icon: Calendar, label: 'Séances', href: '/sessions' },
+    { icon: QrCode, label: 'QR / PIN présence', href: '/attendance-challenges' },
     { icon: Lightbulb, label: 'Boîte à idées', href: '/ideas' },
   ];
 
