@@ -102,7 +102,10 @@ export async function loginChef(cin: string, password: string, firstName = '', l
     };
 
     localStorage.setItem('chef_session', JSON.stringify(sessionData));
-    localStorage.setItem('chef_token', result.token);
+    localStorage.removeItem('chef_token');
+    if (typeof result.token === 'string' && result.token) {
+      localStorage.setItem('chef_token', result.token);
+    }
 
     return {
       error: null,

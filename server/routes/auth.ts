@@ -16,11 +16,6 @@ router.post("/login", async (req, res) => {
     return res.status(400).json({ error: "All login fields are required", data: null });
   }
 
-  if (!secret) {
-    console.error("JWT_SECRET is not configured");
-    return res.status(500).json({ error: "Authentication is not configured", data: null });
-  }
-
   try {
     const supabase = getServerSupabase();
     const { data: chef, error } = await supabase
@@ -48,8 +43,16 @@ router.post("/login", async (req, res) => {
       return res.status(401).json({ error: "Le nom ou le prénom ne correspond pas au CIN", data: null });
     }
 
-    const token = jwt.sign({ user_id: String(chef.id) }, secret, { expiresIn: "12h" });
     const { password_hash: _passwordHash, ...safeChef } = chef;
+    let token: string | null = null;
+
+    if (secret) {
+      try {
+        token = jwt.sign({ user_id: String(chef.id) }, secret, { expiresIn: "12h" });
+      } catch (error) {
+        console.error("JWT creation failed:", error);
+      }
+    }
 
     return res.json({ error: null, data: safeChef, token });
   } catch (error) {
