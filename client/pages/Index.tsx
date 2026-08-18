@@ -1,14 +1,12 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { isChefLoggedIn } from '../lib/authService';
 
 export default function Index() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Check if user is logged in
-    const user = localStorage.getItem('user');
-    
-    if (user) {
+    if (isChefLoggedIn()) {
       navigate('/dashboard');
     } else {
       navigate('/login');
