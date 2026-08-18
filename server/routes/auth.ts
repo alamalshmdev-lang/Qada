@@ -6,7 +6,7 @@ import { getServerSupabase } from "../lib/supabase";
 const router = Router();
 
 router.post("/login", async (req, res) => {
-  const cin = typeof req.body?.cin === "string" ? req.body.cin.trim() : "";
+  const cin = typeof req.body?.cin === "string" ? req.body.cin.trim().toUpperCase() : "";
   const password = typeof req.body?.password === "string" ? req.body.password : "";
   const firstName = typeof req.body?.firstName === "string" ? req.body.firstName.trim() : "";
   const lastName = typeof req.body?.lastName === "string" ? req.body.lastName.trim() : "";
