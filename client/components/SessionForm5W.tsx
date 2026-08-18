@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Upload, X, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { apiRequest } from '../lib/api';
 
 interface SessionForm5WProps {
   onSuccess?: () => void;
@@ -96,10 +97,10 @@ export default function SessionForm5W({ onSuccess, onCancel }: SessionForm5WProp
         }
       }
 
-      // Save session to Supabase
-      const { error: insertError } = await supabase
-        .from('sessions')
-        .insert({
+      await apiRequest('/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           title: formData.title,
           date_time: formData.date,
           location: formData.location,
@@ -107,10 +108,8 @@ export default function SessionForm5W({ onSuccess, onCancel }: SessionForm5WProp
           objective: formData.objective,
           methodology: formData.method,
           logos: imageUrls,
-          created_at: new Date().toISOString(),
-        });
-
-      if (insertError) throw insertError;
+        }),
+      });
 
       setSuccess(true);
       setFormData({
@@ -128,8 +127,14 @@ export default function SessionForm5W({ onSuccess, onCancel }: SessionForm5WProp
         setTimeout(() => onSuccess(), 2000);
       }
     } catch (err) {
-      console.error('[ERROR] Failed to save session:', err);
-      setError('Erreur lors de l\'enregistrement de la séance');
+      const message =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err && typeof err.message === 'string'
+            ? err.message
+            : 'Erreur lors de l\'enregistrement de la séance';
+      console.error('[ERROR] Failed to save session:', message);
+      setError(message);
     } finally {
       setIsLoading(false);
     }
