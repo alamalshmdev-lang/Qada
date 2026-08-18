@@ -7,6 +7,7 @@ const router = Router();
 router.post("/", requireAuth, async (req, res) => {
   const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
   const dateTime = typeof req.body?.date_time === "string" ? req.body.date_time.trim() : "";
+  const date = typeof req.body?.date === "string" ? req.body.date.trim() : dateTime;
   const location = typeof req.body?.location === "string" ? req.body.location.trim() : "";
   const targetAudience = typeof req.body?.target_audience === "string" ? req.body.target_audience.trim() : "";
   const objective = typeof req.body?.objective === "string" ? req.body.objective.trim() : "";
@@ -15,7 +16,7 @@ router.post("/", requireAuth, async (req, res) => {
     ? req.body.logos.filter((logo: unknown): logo is string => typeof logo === "string")
     : [];
 
-  if (!title || !dateTime || !location) {
+  if (!title || !date || !location) {
     return res.status(400).json({ error: "Le titre, la date et le lieu sont obligatoires" });
   }
 
@@ -25,6 +26,7 @@ router.post("/", requireAuth, async (req, res) => {
       .from("sessions")
       .insert({
         title,
+        date,
         date_time: dateTime,
         location,
         target_audience: targetAudience,

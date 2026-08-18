@@ -102,6 +102,7 @@ export default function SessionForm5W({ onSuccess, onCancel }: SessionForm5WProp
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: formData.title,
+          date: formData.date,
           date_time: formData.date,
           location: formData.location,
           target_audience: formData.category,
