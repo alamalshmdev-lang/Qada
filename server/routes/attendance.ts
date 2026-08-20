@@ -6,7 +6,7 @@ import { getServerSupabase } from "../lib/supabase";
 
 const router = Router();
 const QR_LIFETIME_MS = 120 * 1000;
-const PIN_LIFETIME_MS = 8 * 1000;
+const PIN_LIFETIME_MS = 120 * 1000;
 
 type ActivePin = {
   value: string;
@@ -31,13 +31,14 @@ function randomPin() {
 async function resetToQr(supabase: ReturnType<typeof getServerSupabase>, challengeId: string) {
   const qrToken = randomToken();
   const expiresAt = new Date(Date.now() + QR_LIFETIME_MS).toISOString();
-  const placeholderPinHash = await bcrypt.hash(randomPin(), 12);
+  const pin = randomPin();
+  const pinExpiresAt = new Date(Date.now() + PIN_LIFETIME_MS).toISOString();
   const { data, error } = await supabase
     .from("attendance_challenges")
     .update({
       token_hash: hash(qrToken),
-      pin_hash: placeholderPinHash,
-      expires_at: expiresAt,
+      pin_hash: await bcrypt.hash(pin, 12),
+      expires_at: pinExpiresAt,
       used_at: null,
     })
     .eq("id", challengeId)
@@ -46,7 +47,8 @@ async function resetToQr(supabase: ReturnType<typeof getServerSupabase>, challen
 
   if (error) throw error;
   activeQrTokens.set(challengeId, { value: qrToken, expiresAt: data.expires_at });
-  return { qrToken, expiresAt: data.expires_at };
+  activePins.set(challengeId, { value: pin, expiresAt: data.expires_at });
+  return { qrToken, expiresAt: data.expires_at, pin };
 }
 
 router.post("/challenges", requireAuth, async (req, res) => {
@@ -78,13 +80,14 @@ router.post("/challenges", requireAuth, async (req, res) => {
     }
 
     const qrToken = randomToken();
+    const pin = randomPin();
     const expiresAt = new Date(Date.now() + QR_LIFETIME_MS).toISOString();
     const { data: challenge, error: insertError } = await supabase
       .from("attendance_challenges")
       .insert({
         session_id: sessionId,
         token_hash: hash(qrToken),
-        pin_hash: await bcrypt.hash(randomPin(), 12),
+        pin_hash: await bcrypt.hash(pin, 12),
         expires_at: expiresAt,
         used_at: null,
         created_by: req.user_id,
@@ -98,10 +101,12 @@ router.post("/challenges", requireAuth, async (req, res) => {
     }
 
     activeQrTokens.set(challenge.id, { value: qrToken, expiresAt: challenge.expires_at });
+    activePins.set(challenge.id, { value: pin, expiresAt: challenge.expires_at });
     return res.status(201).json({
       challenge: {
         id: challenge.id,
         qr_token: qrToken,
+        pin,
         expires_at: challenge.expires_at,
       },
     });
@@ -134,14 +139,22 @@ router.get("/challenges/:challengeId/status", requireAuth, async (req, res) => {
       return res.status(404).json({ error: "Challenge not found" });
     }
 
+    const activeQr = activeQrTokens.get(challenge.id);
     const activePin = activePins.get(challenge.id);
-    if (activePin) {
-      if (new Date(activePin.expiresAt).getTime() <= Date.now()) {
-        activePins.delete(challenge.id);
-        const qr = await resetToQr(supabase, challenge.id);
-        return res.json({ challenge: { id: challenge.id, phase: "qr", qr_token: qr.qrToken, expires_at: qr.expiresAt } });
-      }
 
+    if (activeQr && new Date(activeQr.expiresAt).getTime() > Date.now() && activePin) {
+      return res.json({
+        challenge: {
+          id: challenge.id,
+          phase: "qr",
+          qr_token: activeQr.value,
+          pin: activePin.value,
+          expires_at: activeQr.expiresAt,
+        },
+      });
+    }
+
+    if (activePin && new Date(activePin.expiresAt).getTime() > Date.now()) {
       return res.json({
         challenge: {
           id: challenge.id,
@@ -152,20 +165,10 @@ router.get("/challenges/:challengeId/status", requireAuth, async (req, res) => {
       });
     }
 
-    const activeQr = activeQrTokens.get(challenge.id);
-    if (!activeQr || new Date(activeQr.expiresAt).getTime() <= Date.now()) {
-      const qr = await resetToQr(supabase, challenge.id);
-      return res.json({ challenge: { id: challenge.id, phase: "qr", qr_token: qr.qrToken, expires_at: qr.expiresAt } });
-    }
-
-    return res.json({
-      challenge: {
-        id: challenge.id,
-        phase: "qr",
-        qr_token: activeQr.value,
-        expires_at: activeQr.expiresAt,
-      },
-    });
+    activePins.delete(challenge.id);
+    activeQrTokens.delete(challenge.id);
+    const qr = await resetToQr(supabase, challenge.id);
+    return res.json({ challenge: { id: challenge.id, phase: "qr", qr_token: qr.qrToken, pin: qr.pin, expires_at: qr.expiresAt } });
   } catch (error) {
     console.error("Attendance challenge status error:", error);
     return res.status(500).json({ error: "Unable to read attendance challenge" });
@@ -193,7 +196,7 @@ router.post("/challenges/scan", async (req, res) => {
       return res.status(500).json({ error: "Unable to scan attendance challenge" });
     }
 
-    if (!challenge || challenge.used_at || activePins.has(challenge.id)) {
+    if (!challenge || challenge.used_at || !activeQrTokens.has(challenge.id)) {
       return res.status(410).json({ error: "QR code already used" });
     }
 
@@ -201,34 +204,18 @@ router.post("/challenges/scan", async (req, res) => {
       return res.status(410).json({ error: "QR code expired" });
     }
 
+    const activeQr = activeQrTokens.get(challenge.id);
+    if (!activeQr || new Date(activeQr.expiresAt).getTime() <= Date.now()) {
+      return res.status(410).json({ error: "QR code expired" });
+    }
+
     activeQrTokens.delete(challenge.id);
-    const pin = randomPin();
-    const pinExpiresAt = new Date(Date.now() + PIN_LIFETIME_MS).toISOString();
-    const nextQrToken = randomToken();
-    const { data: claimedChallenge, error: claimError } = await supabase
-      .from("attendance_challenges")
-      .update({
-        token_hash: hash(nextQrToken),
-        pin_hash: await bcrypt.hash(pin, 12),
-        expires_at: pinExpiresAt,
-      })
-      .eq("id", challenge.id)
-      .eq("token_hash", tokenHash)
-      .is("used_at", null)
-      .select("id")
-      .maybeSingle();
-
-    if (claimError) {
-      console.error("Failed to activate attendance PIN:", claimError);
-      return res.status(500).json({ error: "Unable to activate attendance PIN" });
+    const pinData = activePins.get(challenge.id);
+    if (!pinData || new Date(pinData.expiresAt).getTime() <= Date.now()) {
+      return res.status(410).json({ error: "Challenge expired" });
     }
 
-    if (!claimedChallenge) {
-      return res.status(409).json({ error: "QR code already used" });
-    }
-
-    activePins.set(challenge.id, { value: pin, expiresAt: pinExpiresAt });
-    return res.json({ challenge_id: challenge.id, pin, expires_at: pinExpiresAt });
+    return res.json({ challenge_id: challenge.id, pin: pinData.value, expires_at: pinData.expiresAt });
   } catch (error) {
     console.error("Attendance challenge scan error:", error);
     return res.status(500).json({ error: "Unable to scan attendance challenge" });
@@ -286,7 +273,7 @@ router.post("/challenges/verify", async (req, res) => {
 
     activePins.delete(challengeId);
     const qr = await resetToQr(supabase, challengeId);
-    return res.json({ success: true, next_qr_token: qr.qrToken, expires_at: qr.expiresAt });
+    return res.json({ success: true, next_qr_token: qr.qrToken, next_pin: qr.pin, expires_at: qr.expiresAt });
   } catch (error) {
     console.error("Attendance PIN verification error:", error);
     return res.status(500).json({ error: "Unable to verify attendance PIN" });

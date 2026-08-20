@@ -69,7 +69,9 @@ export default function AttendanceChallenges() {
         if (isActive) {
           setChallenge((current) => ({
             ...response.challenge,
-            qr_token: response.challenge.qr_token ?? current?.qr_token,
+            ...(response.challenge.phase === 'qr'
+              ? { qr_token: response.challenge.qr_token ?? current?.qr_token }
+              : { qr_token: undefined }),
           }));
         }
       } catch (requestError) {
@@ -211,7 +213,7 @@ export default function AttendanceChallenges() {
                         {challenge.pin || '••••••'}
                       </strong>
                       <span className="text-xs text-gray-500">
-                        {challenge.phase === 'pin' ? 'Valable 8 secondes, une seule fois' : 'Révélé après le scan du QR'}
+                        {challenge.phase === 'pin' ? 'Valable 120 secondes, une seule fois' : 'Faites glisser le QR pour le révéler'}
                       </span>
                     </div>
                     <div

@@ -59,7 +59,7 @@ export default function AttendanceCheckIn() {
             <p className="mt-6 text-gray-600">Votre PIN temporaire :</p>
             <strong className="mt-3 block text-5xl tracking-[0.35em] text-shm-red">{pin}</strong>
             <p className="mt-4 text-sm text-gray-500">
-              Valable jusqu’à {new Date(expiresAt).toLocaleTimeString('fr-FR')}, une seule utilisation.
+              Valable jusqu’à {new Date(expiresAt).toLocaleTimeString('fr-FR')}, une seule utilisation pendant 120 secondes.
             </p>
             <button
               type="button"
