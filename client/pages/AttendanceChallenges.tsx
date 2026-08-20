@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Calendar, Copy, QrCode, ShieldCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Calendar, QrCode, ShieldCheck } from 'lucide-react';
 import QRCode from 'qrcode';
 import Header from '../components/Header';
 import Sidebar from '../components/Sidebar';
@@ -14,13 +14,16 @@ type Session = {
   created_at: string;
 };
 
+type Challenge = {
+  id: string;
+  phase: 'qr' | 'pin';
+  qr_token?: string;
+  pin?: string;
+  expires_at: string;
+};
+
 type ChallengeResponse = {
-  challenge: {
-    id: string;
-    qr_token: string;
-    pin: string;
-    expires_at: string;
-  };
+  challenge: Challenge;
 };
 
 const membersPortalUrl = import.meta.env.VITE_MEMBERS_PORTAL_URL;
@@ -29,12 +32,11 @@ export default function AttendanceChallenges() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedSessionId, setSelectedSessionId] = useState('');
-  const [challenge, setChallenge] = useState<ChallengeResponse['challenge'] | null>(null);
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     async function loadSessions() {
@@ -54,17 +56,39 @@ export default function AttendanceChallenges() {
     loadSessions();
   }, []);
 
-  const qrUrl = useMemo(() => {
-    if (!challenge || !membersPortalUrl) return '';
+  useEffect(() => {
+    if (!challenge?.id) return;
+
+    let isActive = true;
+    const refreshChallenge = async () => {
+      try {
+        const response = await apiRequest<ChallengeResponse>(`/api/attendance/challenges/${challenge.id}/status`);
+        if (isActive) setChallenge(response.challenge);
+      } catch (requestError) {
+        if (isActive && requestError instanceof Error) setError(requestError.message);
+      }
+    };
+
+    const interval = window.setInterval(refreshChallenge, 1000);
+    return () => {
+      isActive = false;
+      window.clearInterval(interval);
+    };
+  }, [challenge?.id]);
+
+  useEffect(() => {
+    if (!challenge?.qr_token || !membersPortalUrl || challenge.phase !== 'qr') {
+      setQrDataUrl('');
+      return;
+    }
+
     const url = new URL('/attendance-check-in', membersPortalUrl);
     url.searchParams.set('t', challenge.qr_token);
-    return url.toString();
+    QRCode.toDataURL(url.toString(), { width: 320, margin: 2 }).then(setQrDataUrl);
   }, [challenge]);
 
   async function createChallenge() {
     setError('');
-    setCopied(false);
-
     if (!selectedSessionId) {
       setError('Sélectionnez une séance');
       return;
@@ -82,22 +106,12 @@ export default function AttendanceChallenges() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: selectedSessionId }),
       });
-      setChallenge(response.challenge);
-      setQrDataUrl(await QRCode.toDataURL(new URL('/attendance-check-in?t=' + encodeURIComponent(response.challenge.qr_token), membersPortalUrl).toString(), {
-        width: 320,
-        margin: 2,
-      }));
+      setChallenge({ ...response.challenge, phase: 'qr' });
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Impossible de créer le challenge');
     } finally {
       setIsCreating(false);
     }
-  }
-
-  async function copyPin() {
-    if (!challenge) return;
-    await navigator.clipboard.writeText(challenge.pin);
-    setCopied(true);
   }
 
   return (
@@ -153,20 +167,22 @@ export default function AttendanceChallenges() {
                 <h2 className="text-xl font-semibold text-gray-900">Challenge actif</h2>
               </div>
 
-              {challenge && qrDataUrl ? (
+              {challenge?.phase === 'qr' && qrDataUrl ? (
                 <div className="text-center">
                   <img src={qrDataUrl} alt="QR code de présence temporaire" className="mx-auto rounded-lg" />
-                  <div className="mt-5 flex items-center justify-center gap-3">
-                    <span className="text-sm text-gray-600">PIN</span>
-                    <strong className="text-3xl tracking-[0.35em] text-shm-red">{challenge.pin}</strong>
-                    <button type="button" onClick={copyPin} className="rounded p-2 text-gray-500 hover:bg-gray-100" title="Copier le PIN">
-                      <Copy size={18} />
-                    </button>
-                  </div>
-                  {copied && <p className="mt-2 text-xs text-green-700">PIN copié</p>}
+                  <p className="mt-4 text-sm text-gray-600">Scannez ce QR avec le téléphone du membre.</p>
                   <div className="mt-5 flex items-center justify-center gap-2 text-sm text-gray-600">
                     <ShieldCheck size={16} className="text-green-600" />
-                    Expire le {new Date(challenge.expires_at).toLocaleString('fr-FR')}
+                    Le QR est valable jusqu’à {new Date(challenge.expires_at).toLocaleTimeString('fr-FR')}
+                  </div>
+                </div>
+              ) : challenge?.phase === 'pin' ? (
+                <div className="text-center">
+                  <p className="text-sm text-gray-600">QR scanné. PIN à utiliser maintenant :</p>
+                  <strong className="mt-3 block text-4xl tracking-[0.35em] text-shm-red">{challenge.pin}</strong>
+                  <div className="mt-5 flex items-center justify-center gap-2 text-sm text-gray-600">
+                    <ShieldCheck size={16} className="text-green-600" />
+                    PIN valable 8 secondes et une seule fois.
                   </div>
                 </div>
               ) : (

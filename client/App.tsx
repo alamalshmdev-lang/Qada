@@ -27,6 +27,7 @@ import Contact from "./pages/Contact";
 import DailyReports from "./pages/DailyReports";
 import DailyReportDetail from "./pages/DailyReportDetail";
 import AttendanceChallenges from "./pages/AttendanceChallenges";
+import AttendanceCheckIn from "./pages/AttendanceCheckIn";
 
 const queryClient = new QueryClient();
 
@@ -42,6 +43,7 @@ const App = () => (
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<SignUp />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/attendance-check-in" element={<AttendanceCheckIn />} />
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/account" element={<Account />} />
