@@ -47,7 +47,7 @@ export default function Login() {
       // Normalisation: trim automatique de tous les champs
       const trimmedFirstName = firstName.trim();
       const trimmedLastName = lastName.trim();
-      const trimmedCin = cin.trim();
+      const trimmedCin = cin.trim().toUpperCase();
       const trimmedPassword = password;
 
       console.log('[DEBUG LOGIN] Données après normalisation:');
@@ -236,6 +236,7 @@ export default function Login() {
                   value={cin}
                   onChange={(e) => handleFieldChange('cin', e.target.value)}
                   placeholder="Votre numéro CIN"
+                  autoCapitalize="characters"
                   className={`w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:border-transparent outline-none transition ${
                     fieldErrors.cin
                       ? 'border-red-500 focus:ring-red-500'

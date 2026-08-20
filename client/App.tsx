@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import ContactWidget from "./components/ContactWidget";
+import ProtectedRoute from "./components/ProtectedRoute";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Index from "./pages/Index";
@@ -26,6 +27,7 @@ import Contact from "./pages/Contact";
 import DailyReports from "./pages/DailyReports";
 import DailyReportDetail from "./pages/DailyReportDetail";
 import AttendanceChallenges from "./pages/AttendanceChallenges";
+import AttendanceCheckIn from "./pages/AttendanceCheckIn";
 
 const queryClient = new QueryClient();
 
@@ -41,17 +43,20 @@ const App = () => (
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<SignUp />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/account" element={<Account />} />
-          <Route path="/members" element={<Members />} />
-          <Route path="/members/:memberId" element={<MemberDetail />} />
-          <Route path="/reports" element={<Reports />} />
-          <Route path="/reports/:reportId" element={<ReportView />} />
-          <Route path="/sessions" element={<Sessions />} />
-          <Route path="/attendance-challenges" element={<AttendanceChallenges />} />
-          <Route path="/ideas" element={<Ideas />} />
-          <Route path="/daily-reports" element={<DailyReports />} />
-          <Route path="/daily-reports/:reportId" element={<DailyReportDetail />} />
+          <Route path="/attendance-check-in" element={<AttendanceCheckIn />} />
+          <Route element={<ProtectedRoute />}>
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/account" element={<Account />} />
+            <Route path="/members" element={<Members />} />
+            <Route path="/members/:memberId" element={<MemberDetail />} />
+            <Route path="/reports" element={<Reports />} />
+            <Route path="/reports/:reportId" element={<ReportView />} />
+            <Route path="/sessions" element={<Sessions />} />
+            <Route path="/attendance-challenges" element={<AttendanceChallenges />} />
+            <Route path="/ideas" element={<Ideas />} />
+            <Route path="/daily-reports" element={<DailyReports />} />
+            <Route path="/daily-reports/:reportId" element={<DailyReportDetail />} />
+          </Route>
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

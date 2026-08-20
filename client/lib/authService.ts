@@ -17,7 +17,7 @@ export async function registerChef(data: {
 }) {
   try {
     const passwordHash = hashPassword(data.password);
-    const cin = data.cin.trim();
+    const cin = data.cin.trim().toUpperCase();
     const firstName = data.firstName.trim();
     const lastName = data.lastName.trim();
     const can = data.can.trim();
@@ -82,7 +82,7 @@ export async function loginChef(cin: string, password: string, firstName = '', l
     const response = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cin, password, firstName, lastName }),
+      body: JSON.stringify({ cin: cin.trim().toUpperCase(), password, firstName, lastName }),
     });
     const result = await response.json();
 
