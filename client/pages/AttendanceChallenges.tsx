@@ -205,13 +205,15 @@ export default function AttendanceChallenges() {
               {challenge && qrDataUrl ? (
                 <div className="text-center">
                   <div className="relative mx-auto aspect-square max-w-[320px] overflow-hidden rounded-lg bg-red-50">
-                    {challenge.phase === 'pin' && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
-                        <span className="text-sm text-gray-600">PIN temporaire</span>
-                        <strong className="text-4xl tracking-[0.35em] text-shm-red">{challenge.pin}</strong>
-                        <span className="text-xs text-gray-500">Valable 8 secondes, une seule fois</span>
-                      </div>
-                    )}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3" aria-live="polite">
+                      <span className="text-sm text-gray-600">PIN temporaire</span>
+                      <strong className="text-4xl tracking-[0.35em] text-shm-red">
+                        {challenge.pin || '••••••'}
+                      </strong>
+                      <span className="text-xs text-gray-500">
+                        {challenge.phase === 'pin' ? 'Valable 8 secondes, une seule fois' : 'Révélé après le scan du QR'}
+                      </span>
+                    </div>
                     <div
                       className={`absolute inset-0 z-10 touch-none ${isDraggingQr ? 'cursor-grabbing' : 'cursor-grab'}`}
                       style={{ transform: `translate(${qrOffset.x}px, ${qrOffset.y}px)` }}
