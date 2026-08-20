@@ -5,7 +5,7 @@ import { requireAuth } from "../middleware/requireAuth";
 import { getServerSupabase } from "../lib/supabase";
 
 const router = Router();
-const QR_LIFETIME_MS = 10 * 60 * 1000;
+const QR_LIFETIME_MS = 120 * 1000;
 const PIN_LIFETIME_MS = 8 * 1000;
 
 type ActivePin = {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Calendar, QrCode, ShieldCheck } from 'lucide-react';
 import QRCode from 'qrcode';
 import Header from '../components/Header';
@@ -37,6 +37,9 @@ export default function AttendanceChallenges() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState('');
+  const [qrOffset, setQrOffset] = useState({ x: 0, y: 0 });
+  const [isDraggingQr, setIsDraggingQr] = useState(false);
+  const dragOrigin = useRef({ pointerX: 0, pointerY: 0, x: 0, y: 0 });
 
   useEffect(() => {
     async function loadSessions() {
@@ -63,7 +66,12 @@ export default function AttendanceChallenges() {
     const refreshChallenge = async () => {
       try {
         const response = await apiRequest<ChallengeResponse>(`/api/attendance/challenges/${challenge.id}/status`);
-        if (isActive) setChallenge(response.challenge);
+        if (isActive) {
+          setChallenge((current) => ({
+            ...response.challenge,
+            qr_token: response.challenge.qr_token ?? current?.qr_token,
+          }));
+        }
       } catch (requestError) {
         if (isActive && requestError instanceof Error) setError(requestError.message);
       }
@@ -85,7 +93,33 @@ export default function AttendanceChallenges() {
     const url = new URL('/attendance-check-in', membersPortalUrl);
     url.searchParams.set('t', challenge.qr_token);
     QRCode.toDataURL(url.toString(), { width: 320, margin: 2 }).then(setQrDataUrl);
-  }, [challenge]);
+  }, [challenge?.qr_token]);
+
+  function startQrDrag(event: React.PointerEvent<HTMLDivElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragOrigin.current = {
+      pointerX: event.clientX,
+      pointerY: event.clientY,
+      x: qrOffset.x,
+      y: qrOffset.y,
+    };
+    setIsDraggingQr(true);
+  }
+
+  function moveQr(event: React.PointerEvent<HTMLDivElement>) {
+    if (!isDraggingQr) return;
+    setQrOffset({
+      x: dragOrigin.current.x + event.clientX - dragOrigin.current.pointerX,
+      y: dragOrigin.current.y + event.clientY - dragOrigin.current.pointerY,
+    });
+  }
+
+  function stopQrDrag(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    setIsDraggingQr(false);
+  }
 
   async function createChallenge() {
     setError('');
@@ -106,6 +140,7 @@ export default function AttendanceChallenges() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ session_id: selectedSessionId }),
       });
+      setQrOffset({ x: 0, y: 0 });
       setChallenge({ ...response.challenge, phase: 'qr' });
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Impossible de créer le challenge');
@@ -167,22 +202,33 @@ export default function AttendanceChallenges() {
                 <h2 className="text-xl font-semibold text-gray-900">Challenge actif</h2>
               </div>
 
-              {challenge?.phase === 'qr' && qrDataUrl ? (
+              {challenge && qrDataUrl ? (
                 <div className="text-center">
-                  <img src={qrDataUrl} alt="QR code de présence temporaire" className="mx-auto rounded-lg" />
-                  <p className="mt-4 text-sm text-gray-600">Scannez ce QR avec le téléphone du membre.</p>
-                  <div className="mt-5 flex items-center justify-center gap-2 text-sm text-gray-600">
-                    <ShieldCheck size={16} className="text-green-600" />
-                    Le QR est valable jusqu’à {new Date(challenge.expires_at).toLocaleTimeString('fr-FR')}
+                  <div className="relative mx-auto aspect-square max-w-[320px] overflow-hidden rounded-lg bg-red-50">
+                    {challenge.phase === 'pin' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+                        <span className="text-sm text-gray-600">PIN temporaire</span>
+                        <strong className="text-4xl tracking-[0.35em] text-shm-red">{challenge.pin}</strong>
+                        <span className="text-xs text-gray-500">Valable 8 secondes, une seule fois</span>
+                      </div>
+                    )}
+                    <div
+                      className={`absolute inset-0 z-10 touch-none ${isDraggingQr ? 'cursor-grabbing' : 'cursor-grab'}`}
+                      style={{ transform: `translate(${qrOffset.x}px, ${qrOffset.y}px)` }}
+                      onPointerDown={startQrDrag}
+                      onPointerMove={moveQr}
+                      onPointerUp={stopQrDrag}
+                      onPointerCancel={stopQrDrag}
+                    >
+                      <img src={qrDataUrl} alt="QR code de présence temporaire" className="h-full w-full rounded-lg object-contain" draggable={false} />
+                    </div>
                   </div>
-                </div>
-              ) : challenge?.phase === 'pin' ? (
-                <div className="text-center">
-                  <p className="text-sm text-gray-600">QR scanné. PIN à utiliser maintenant :</p>
-                  <strong className="mt-3 block text-4xl tracking-[0.35em] text-shm-red">{challenge.pin}</strong>
+                  <p className="mt-4 text-sm text-gray-600">
+                    {challenge.phase === 'pin' ? 'Faites glisser le QR pour révéler le PIN.' : 'Scannez ce QR avec le téléphone du membre.'}
+                  </p>
                   <div className="mt-5 flex items-center justify-center gap-2 text-sm text-gray-600">
                     <ShieldCheck size={16} className="text-green-600" />
-                    PIN valable 8 secondes et une seule fois.
+                    Le challenge expire à {new Date(challenge.expires_at).toLocaleTimeString('fr-FR')}
                   </div>
                 </div>
               ) : (
